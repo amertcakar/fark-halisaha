@@ -267,6 +267,14 @@
   .srch input{border:0;outline:0;background:none;flex:1;min-width:0;padding:12px 0;font-size:16px}
   .srch input::-webkit-search-cancel-button{cursor:pointer}
   .btn.more{width:100%;margin-top:10px;justify-content:center}
+  details.logd{margin:8px 0;border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px}
+  details.logd summary{cursor:pointer;font-weight:600;color:var(--green)}
+  details.logd .list{margin-top:8px}
+  .leftbox{background:#fff5f3;border:1.5px solid #f2c9c1;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .leftbox>b{display:block;color:var(--red);margin-bottom:4px}
+  .leftbox .lrow{display:flex;flex-direction:column;padding:6px 0;border-top:1px solid #f6dcd6}
+  .leftbox .lrow span{font-weight:600}
+  .leftbox .lrow small{color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -279,11 +287,11 @@
    Boş bırakılırsa site DEMO modunda (sahte verilerle) açılır.
    ========================================================= */
 const firebaseConfig = {
-  apiKey: "AIzaSyDvc3de0JJV7HsTdmCZo-irfv7-lEVdDh8",
+ apiKey: "AIzaSyDvc3de0JJV7HsTdmCZo-irfv7-lEVdDh8",
   authDomain: "fark-halisaha.firebaseapp.com",
   projectId: "fark-halisaha",
   appId: "1:156629277422:web:ae1e50be5e36fbe6b671ff"
-};
+ };
 const MASTER_NAME = "derinfark";            // ana admin hesabının sitede görünen adı
 const DOMAIN = "farkhalisaha.app";          // giriş e-postaları için sahte alan adı (değiştirme)
 const pinToPassword = (no, pin) => `fhs-${pin}-${no}`;
@@ -366,6 +374,14 @@ async function firebaseApi(){
     // telefon saati sunucudan biraz farklıysa pencere sınırında bir kez öbür seçenekle dene
     try { await go(first); } catch(e){ if (second && String(e.code || "").includes("permission")) await go(second); else throw e; }
   }
+  // Kayıt geçmişi: her durum değişikliği gecmis/<maç>_<no> belgesine sunucu saatiyle eklenir (kural bunu zorunlu tutar)
+  async function evOp(mid, who, st){
+    const ref = d("gecmis", mid + "_" + who), snap = await F.getDoc(ref), old = snap.exists() ? snap.data() : null;
+    const n = (old ? old.n | 0 : 0) + 1, ev = { s: st, t: F.serverTimestamp() };
+    if (who !== myNo()) ev.a = true;
+    return b => old ? b.update(ref, { n, ["e." + n]: ev }) : b.set(ref, { m: mid, w: who, n, e: { [String(n)]: ev } });
+  }
+  let logsOn = null;
   const quota = e => { if (e && String(e.code || "").includes("resource-exhausted")) quotaHit = true; };
 
   async function session(u){
@@ -431,7 +447,7 @@ async function firebaseApi(){
         });
       } catch(e){ throw new Error(authErr(e) || "Kod yanlış, kullanılmış ya da süresi dolmuş. Adminden yeni kod iste."); }
     },
-    async logout(){ locksOn = false; unsubs.concat(actUnsubs).forEach(u => u()); unsubs = []; actUnsubs = []; actKey = null; live = { m: {}, r: {} }; hist = {}; got = { m: false, h: false, r: false }; await A.signOut(auth); },
+    async logout(){ locksOn = false; logsOn = null; unsubs.concat(actUnsubs).forEach(u => u()); unsubs = []; actUnsubs = []; actKey = null; live = { m: {}, r: {} }; hist = {}; got = { m: false, h: false, r: false }; await A.signOut(auth); },
     markPw: () => F.setDoc(d("admins", auth.currentUser.uid), { pwOk: true }, { merge: true }),
     async changePin(oldPin, newPin){
       const u = auth.currentUser, no = noFromEmail(u.email);
@@ -477,11 +493,20 @@ async function firebaseApi(){
       const rq = F.query(col("results"), F.where(F.documentId(), "in", ids.slice(0, 10)));
       actUnsubs.push(F.onSnapshot(rq, s => { live.r = {}; s.docs.forEach(x => live.r[x.id] = x.data()); got.r = true; emitMR(); }, e => { cbRef("results:error"); quota(e); }));
     },
-    signup: (mid, no, status, pos) => withAct(no, b => b.set(d("signups", mid + "_" + no), { matchId: mid, who: no, status, pos, at: F.serverTimestamp() })),
+    async signup(mid, no, status, pos){ const lg = await evOp(mid, no, status); return withAct(no, b => { b.set(d("signups", mid + "_" + no), { matchId: mid, who: no, status, pos, at: F.serverTimestamp() }); lg(b); }); },
     signupPos: (mid, who, pos) => withAct(who, b => b.update(d("signups", mid + "_" + who), { pos })),
-    deleteSignup: (mid, who) => withAct(who, b => b.delete(d("signups", mid + "_" + who))),
+    async deleteSignup(mid, who){ const lg = await evOp(mid, who, "sil"); return withAct(who, b => { b.delete(d("signups", mid + "_" + who)); lg(b); }); },
+    // sadece adminler: bu haftanın maçlarının kayıt geçmişi
+    watchLogs(ids){
+      const key = ids.slice(0, 10).sort().join(); if (logsOn && logsOn.key === key) return;
+      if (logsOn) logsOn.u(); if (!ids.length){ logsOn = null; cbRef("logs", []); return; }
+      const u = F.onSnapshot(F.query(col("gecmis"), F.where("m", "in", ids.slice(0, 10))), x => cbRef("logs", x.docs.flatMap(g => { const v = g.data({ serverTimestamps: "estimate" });
+        return Object.entries(v.e || {}).map(([k, e]) => ({ m: v.m, w: v.w, k: Number(k), s: e.s, a: !!e.a, t: e.t && e.t.toMillis ? e.t.toMillis() : 0 })); })), () => { logsOn = null; });
+      logsOn = { key, u }; unsubs.push(u);
+    },
     unlock: no => F.setDoc(d("act", no), { w: F.Timestamp.fromMillis(0), n: 0, l: false, t: F.Timestamp.fromMillis(0) }),
-    addGuest: (mid, name, pos) => { const who = "g-" + Date.now().toString(36); return F.setDoc(d("signups", mid + "_" + who), { matchId: mid, who, guest: true, name, status: "in", pos, at: F.serverTimestamp() }); },
+    async addGuest(mid, name, pos){ const who = "g-" + Date.now().toString(36), lg = await evOp(mid, who, "in"), b = F.writeBatch(db);
+      b.set(d("signups", mid + "_" + who), { matchId: mid, who, guest: true, name, status: "in", pos, at: F.serverTimestamp() }); lg(b); await b.commit(); },
     createMatch: m => F.setDoc(d("matches", m.id), tsIn(m)),
     updateMatch: (mid, p) => F.updateDoc(d("matches", mid), tsIn(p)),
     async deleteMatch(mid, whos){ const b = F.writeBatch(db); whos.forEach(w => b.delete(d("signups", mid + "_" + w))); b.delete(d("matches", mid)); await b.commit(); },
@@ -669,6 +694,11 @@ let _lc = null;   // önbellek: veri dizileri her anlık görüntüde yeniden ol
 function lineups(){
   const no = sess && sess.no;
   if (_lc && _lc.s === signups && _lc.m === matches && _lc.no === no) return _lc.out;
+  const out = computeLineups(signups);
+  _lc = { s: signups, m: matches, no, out };
+  return out;
+}
+function computeLineups(signups){
   const out = {}, busySet = new Map();
   for (const m of activeMatches()){
     const cap = m.capacity || 12;
@@ -693,8 +723,40 @@ function lineups(){
     kadro.forEach(s => { if (!s.guest && !busySet.has(s.id)) busySet.set(s.id, m.label); });
     out[m.id] = { m, cap, kadro, yedek, outs: sg.filter(s => s.status === "out"), why, mine: sess && sess.no ? sg.find(s => s.id === sess.no) : null };
   }
-  _lc = { s: signups, m: matches, no, out };
   return out;
+}
+// Geçmişi baştan oynatır: kadro ilk ne zaman doldu, kimler kadrodayken çekildi
+let logs = [], _rp = null;
+function replay(){
+  if (_rp && _rp.l === logs && _rp.m === matches) return _rp.out;
+  const evs = logs.slice().sort((a, b) => (a.t - b.t) || (a.k - b.k)), st = new Map(), out = {};
+  activeMatches().forEach(m => out[m.id] = { full: null, left: [] });
+  const sigs = () => [...st.values()];
+  let L = computeLineups([]);
+  for (const e of evs){
+    const r = out[e.m]; if (!r) continue;
+    const before = L[e.m], wasIn = before && before.kadro.some(s => s.id === e.w);
+    if (e.s === "sil") st.delete(e.m + "_" + e.w);
+    else st.set(e.m + "_" + e.w, { id: e.w, matchId: e.m, status: e.s, at: e.t, guest: /^g-/.test(e.w), pos: [] });
+    L = computeLineups(sigs());
+    if (wasIn && e.s !== "in") r.left.push(e);
+    const now = L[e.m];
+    if (!r.full && now && now.kadro.length >= now.cap) r.full = { t: e.t, ids: now.kadro.map(s => s.id) };
+  }
+  _rp = { l: logs, m: matches, out };
+  return out;
+}
+function viewLog(m){
+  const r = replay()[m.id] || { full: null, left: [] };
+  const evs = logs.filter(e => e.m === m.id).sort((a, b) => b.t - a.t);
+  const nm = w => { const p = players[w], s = signups.find(x => x.matchId === m.id && x.id === w); return p ? p.name : s && s.name ? s.name : /^g-/.test(w) ? "Misafir" : w; };
+  const what = e => e.s === "in" ? "Geliyorum dedi" : e.s === "out" ? (e.a ? "admin “gelmiyor” yaptı" : "Gelemiyorum dedi") : (e.a ? "admin listeden çıkardı" : "kaydını sildi");
+  const when = t => esc(fmtEnd(t));
+  return `<section class="sec"><div class="sh"><h2>Kayıt geçmişi</h2><span class="n">${evs.length}</span></div>
+    ${r.left.length ? `<div class="leftbox"><b>Kadrodan çekilenler (${r.left.length})</b>${r.left.slice().reverse().map(e => `<div class="lrow"><span>${esc(nm(e.w))}</span><small>${what(e)} · ${when(e.t)}</small></div>`).join("")}</div>` : `<p class="hint">Kadrodan çekilen yok.</p>`}
+    ${r.full ? `<details class="logd"><summary>Kadro ilk dolduğunda · ${when(r.full.t)}</summary><p class="hint">${r.full.ids.map(w => esc(nm(w))).join(", ")}</p></details>` : ""}
+    ${evs.length ? `<details class="logd"><summary>Tüm hareketler</summary><ul class="list">${evs.map(e => `<li class="li"><span class="nm">${esc(nm(e.w))}<small class="sub2">${what(e)}</small></span><span class="tm">${when(e.t)}</span></li>`).join("")}</ul></details>` : ""}
+  </section>`;
 }
 const derive = mid => lineups()[mid] || { m: mById(mid), cap: 12, kadro: [], yedek: [], outs: [], why: {}, mine: null };
 
@@ -949,6 +1011,7 @@ function viewWeek(){
       <label class="f" style="margin-bottom:8px"><span>Mevki tercihi (sırayla)</span></label>${posPicker(gPos, "guest")}
       <button class="btn pri" data-act="guest">${esc(m.label)} listesine ekle</button>
     </div></section>`;
+  if (isAdmin()) h += viewLog(m);
   return h;
 }
 
@@ -1219,13 +1282,28 @@ function viewDraft(){
 function waText(m){
   if (!m) return "";
   const { cap, kadro, yedek } = derive(m.id), d = mDate(m), ml = mapLinks(m);
-  let t = `*FARK HALI SAHA · ${m.label.toLocaleUpperCase("tr")}*\n${d ? dayName(d) + ", " + dateLine(d, m) : ""}\n${m.place || ""}\n${ml ? "Yol tarifi: " + ml.dir + "\n" : ""}\nKADRO (${Math.min(kadro.length, cap)}/${cap})\n`;
-  kadro.forEach((v, i) => t += `${i + 1}. ${vName(v)}\n`);
-  for (let i = kadro.length; i < cap; i++) t += `${i + 1}. —\n`;
-  if (yedek.length){ t += `\nYEDEK\n`; yedek.forEach((v, i) => t += `Y${i + 1}. ${vName(v)}\n`); }
+  const nm = v => vName(v), L = [];
+  L.push(`⚽ *FARK HALI SAHA · ${m.label.toLocaleUpperCase("tr")}*`);
+  if (d) L.push(`📅 ${dayName(d)}, ${d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}${m.time ? " · " + m.time : ""}`);
+  if (m.place) L.push(`📍 ${m.place}`);
+  if (ml) L.push(`🗺️ ${ml.dir}`);
   const T = buildTeams(kadro, cap, m);
-  if (T) T.forEach(tm => { t += `\n*${tName(m, tm.id).toLocaleUpperCase("tr")}*\nKL: ${tm.lines.KL.length ? tm.lines.KL.map(p => vName(p.v)).join(", ") : "dönüşümlü"}\n`; ["DF","OS","FV"].forEach(k => { if (tm.lines[k].length) t += `${k}: ${tm.lines[k].map(p => vName(p.v)).join(", ")}\n`; }); });
-  return t;
+  if (T){
+    const row = (ic, label, ps) => ps.length ? `${ic} ${label}: ${ps.map(p => nm(p.v)).join(", ")}` : null;
+    T.forEach(tm => {
+      L.push("", `👕 *${tName(m, tm.id).toLocaleUpperCase("tr")}*`);
+      L.push(tm.lines.KL.length ? row("🧤", "Kaleci", tm.lines.KL) : "🧤 Kaleci: sırayla");
+      [["🛡️", "Defans", "DF"], ["🔄", "Orta saha", "OS"], ["🎯", "Forvet", "FV"]].forEach(([ic, lb, k]) => { const r = row(ic, lb, tm.lines[k]); if (r) L.push(r); });
+    });
+  } else {
+    L.push("", `*KADRO (${Math.min(kadro.length, cap)}/${cap})*`);
+    kadro.slice(0, cap).forEach((v, i) => L.push(`${i + 1}. ${nm(v)}`));
+    if (kadro.length < cap) L.push(`➕ ${cap - kadro.length} yer boş`);
+  }
+  if (yedek.length){ L.push("", "*YEDEKLER*"); yedek.forEach((v, i) => L.push(`${i + 1}. ${nm(v)}`)); }
+  const url = (location.origin && location.origin !== "null" ? location.origin + location.pathname : "").replace(/index\.html$/, "");
+  if (/^https:/.test(url)) L.push("", `📲 Gelemeyecek olan siteden bildirsin: ${url}`);
+  return L.join("\n");
 }
 
 /* =========================================================
@@ -1519,11 +1597,12 @@ window.addEventListener("hashchange", () => { confirmKey = null; rowMenu = null;
         if (kind === "act"){ const prev = myAct; myAct = data && { w: Number(data.w) || 0, n: data.n | 0, l: !!data.l };
           if (myAct && !myAct.l && myAct.n >= ACT_WARN && (!prev || prev.n !== myAct.n) && Date.now() < myAct.w + ACT_WIN) toast("Çok hızlı değişiklik yapıyorsun. 10 dakikada " + ACT_MAX + " değişikliği geçersen hesabın 24 saat kilitlenir.");
           render(); return; }
-        if (kind === "admins" && api.watchLocks) setTimeout(() => { if (isAdmin()) api.watchLocks(); }, 0);
+        if (kind === "admins" && api.watchLocks) setTimeout(() => { if (isAdmin()){ api.watchLocks(); if (api.watchLogs) api.watchLogs(activeMatches().map(m => m.id)); } }, 0);
+        if (kind === "logs"){ logs = (data || []).map(e => ({ m: String(e.m), w: String(e.w), k: Number(e.k) || 0, s: String(e.s), a: !!e.a, t: Number(e.t) || 0 })).filter(e => ["in","out","sil"].includes(e.s)); render(); return; }
         if (kind === "locks"){ locks = (data || []).map(a => ({ id: String(a.id), w: Number(a.w) || 0, n: a.n | 0, l: !!a.l })); render(); return; }
         if (kind.endsWith(":error")){ loaded.add(kind.split(":")[0]); render(); return; }
         loaded.add(kind);
-        if (kind === "matches"){ matches = data.map(cleanMatch).filter(m => m.id); api.setActive(activeMatches().map(m => m.id)); }
+        if (kind === "matches"){ matches = data.map(cleanMatch).filter(m => m.id); api.setActive(activeMatches().map(m => m.id)); if (isAdmin() && api.watchLogs) api.watchLogs(activeMatches().map(m => m.id)); }
         else if (kind === "signups") signups = data.map(cleanSignup).filter(s => s.id && s.matchId);
         else if (kind === "results") results = data.map(cleanResult);
         else if (kind === "players") players = Object.fromEntries(data.map(p => [String(p.id), cleanPlayer(p)]));
