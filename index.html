@@ -400,7 +400,7 @@ async function firebaseApi(){
     return null;
   };
   async function withNewAccount(no, pin, steps){
-    const email = `${no}.${Date.now().toString(36)}@${DOMAIN}`;
+    const email = `${no.toLowerCase()}.${Date.now().toString(36)}@${DOMAIN}`;
     busyAuth = true;
     let cred = null;
     try {
