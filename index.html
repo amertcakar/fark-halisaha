@@ -1105,7 +1105,7 @@ function viewWeek(){
   h += viewRate(m.id);
   const filled = Math.min(kadro.length, cap);
   h += `<div class="count"><div class="big">${pad(filled)}<span>/${cap}</span></div>
-      <div class="meta">${cap - filled > 0 ? `<b>${cap - filled} yer boş</b>` : "<b>Kadro doldu</b>"}<br>${yedek.length} yedek · ${outs.length} gelmiyor</div></div>
+      <div class="meta">${cap - filled > 0 ? `<b>${cap - filled} yer boş</b>` : "<b>Kadro doldu</b>"}<br>${yedek.length} yedek${isAdmin() ? ` · ${outs.length} gelmiyor` : ""}</div></div>
     <div class="ticks" style="grid-template-columns:repeat(${cap},1fr)">${Array.from({ length: cap }, (_, i) => `<i class="${i < filled ? "on" : ""}"></i>`).join("")}</div>`;
 
   h += viewTeams(m, kadro, yedek, cap);
@@ -1125,7 +1125,7 @@ function viewWeek(){
   h += `<section class="sec"><div class="sh"><h2>Oynayacaklar</h2><span class="n">${kadro.length}/${cap}</span></div><ul class="list">${rows}</ul></section>`;
   h += `<section class="sec"><div class="sh"><h2>Yedekler</h2><span class="n">${yedek.length}</span></div>
     ${yedek.length ? `<ul class="list bench">${yedek.map((v, i) => li(v, "Y" + (i + 1))).join("")}</ul>` : `<p class="hint">Yedek yok.</p>`}</section>`;
-  if (outs.length) h += `<section class="sec"><div class="sh"><h2>Gelmeyecekler</h2><span class="n">${outs.length}</span></div><div class="outs">${outs.map(v => `<span>${esc(vName(v))}</span>`).join("")}</div></section>`;
+  if (outs.length && isAdmin()) h += `<section class="sec"><div class="sh"><h2>Gelmeyecekler</h2><span class="n">${outs.length}</span></div><div class="outs">${outs.map(v => `<span>${esc(vName(v))}</span>`).join("")}</div></section>`;
   if (adm) h += `<section class="sec"><div class="sh"><h2>Dışarıdan oyuncu ekle</h2></div>
     <div class="panel">
       <label class="f"><span>İsim</span><input type="text" id="gName" maxlength="40" placeholder="Kayıtlı olmayan oyuncunun adı" value="${esc(gName)}"></label>
