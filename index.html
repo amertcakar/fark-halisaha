@@ -275,6 +275,45 @@
   .leftbox .lrow{display:flex;flex-direction:column;padding:6px 0;border-top:1px solid #f6dcd6}
   .leftbox .lrow span{font-weight:600}
   .leftbox .lrow small{color:var(--muted);font-size:13px}
+  /* puanlama */
+  .stars{display:flex;gap:2px;flex:none}
+  .star{border:0;background:none;font-size:24px;line-height:1;color:#c9d3c4;padding:4px 3px;cursor:pointer}
+  .stars:hover .star{color:var(--yellow)} .stars .star:hover~.star{color:#c9d3c4}
+  .star:active{transform:scale(1.15)}
+  .rating{display:flex;align-items:baseline;gap:10px;margin:12px 0 4px;padding:12px 14px;background:#fff;border:1.5px solid var(--line);border-radius:12px}
+  .rating b{font-size:22px;color:var(--green)} .rating span{color:var(--muted);font-size:14px}
+  /* puan 1-10, sezon seçimi */
+  .li.rli{flex-wrap:wrap;row-gap:8px}
+  .li.rli .nm{flex:1 1 100%}
+  .nums{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;width:100%}
+  .num{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:8px 0;font-size:14px;font-weight:700;color:var(--green);cursor:pointer;min-width:0}
+  .num:active,.num:hover{background:var(--yellow);border-color:var(--yellow)}
+  .seg.szn{overflow-x:auto;margin:12px 0}
+  .seg.szn button{flex:0 0 auto;padding:8px 14px}
+  .nav a{font-size:11px}
+  .szt th,.szt td{text-align:center!important;white-space:nowrap}
+  .szt th:first-child,.szt td:first-child{text-align:left!important;width:auto;color:var(--ink,#16301f);font-weight:600}
+  .szt td:nth-child(2){max-width:none;width:auto;font-weight:400}
+  .szt td:last-child{font-weight:700;color:var(--green)}
+  /* liderler */
+  .leaders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+  @media(min-width:640px){.leaders{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .ld{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px 13px;cursor:pointer;font:inherit;color:var(--ink,#16301f);position:relative;overflow:hidden}
+  .ld::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--green);opacity:.18}
+  .ld small{font-size:12px;font-weight:600;color:var(--muted)}
+  .ld .v{font-family:var(--display);font-size:30px;line-height:1.05;color:var(--green);font-weight:700}
+  .ld .v i{font-style:normal;font-size:12px;font-weight:600;color:var(--muted);margin-left:5px}
+  .ld .w{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .ld.on{border-color:var(--green);background:#f1f7ee}.ld.on::before{opacity:1}
+  /* sezon paneli */
+  .szs{display:flex;gap:12px;align-items:flex-start}.szs b{display:block;font-size:17px}.szs small{color:var(--muted);font-size:14px}
+  .szs .dot{flex:none;width:12px;height:12px;border-radius:50%;background:#c9d3c4;margin-top:6px}.szs .dot.on{background:#2fb24c;box-shadow:0 0 0 4px #2fb24c22}
+  .szl{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:6px}
+  .szl li{display:flex;justify-content:space-between;gap:10px;font-size:14px}.szl span{color:var(--muted);text-align:right}
+  .topn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:14px;color:var(--muted)}
+  .topn .btn{min-width:44px;padding:6px 0;font-size:18px;font-weight:700}
+  .topn b{min-width:24px;text-align:center;font-size:18px;color:var(--green)}
+  .topn small{font-size:12px}
 </style>
 </head>
 <body>
@@ -287,11 +326,11 @@
    Boş bırakılırsa site DEMO modunda (sahte verilerle) açılır.
    ========================================================= */
 const firebaseConfig = {
- apiKey: "AIzaSyDvc3de0JJV7HsTdmCZo-irfv7-lEVdDh8",
-  authDomain: "fark-halisaha.firebaseapp.com",
-  projectId: "fark-halisaha",
-  appId: "1:156629277422:web:ae1e50be5e36fbe6b671ff"
- };
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
 const MASTER_NAME = "derinfark";            // ana admin hesabının sitede görünen adı
 const DOMAIN = "farkhalisaha.app";          // giriş e-postaları için sahte alan adı (değiştirme)
 const pinToPassword = (no, pin) => `fhs-${pin}-${no}`;
@@ -308,6 +347,18 @@ const NO_RE = /^[0-9A-Z]{8}$/;
 const normNo = v => String(v || "").replace(/\s+/g, "").toUpperCase();
 const TS_KEYS = ["startAt", "voteFrom", "voteUntil", "until", "createdAt", "banUntil"];
 // Otomatik kilit: 10 dakikada en fazla 30 değişiklik; aşan hesap 24 saat kilitlenir (sunucu kuralı da aynısı)
+// Oyuncu puanı: 1-5; maç bitiminden 3 gün sonrasına kadar, sonucu girilmiş maçta oynayanlar birbirini puanlar
+const RATE_DAYS = 3, RATE_MIN = 3, RATE_EARLY = 5 * 60000; // puanlama maç bitiminden 5 dk önce açılır
+const RATE_MAX = 10, RATE_PRIOR = 6, RT_MINV = 2, RT_BOARD = 3, RATE_HOURS = 5, TOP_DEF = 5; // puanlama maç bitiminden 5 saat sonra kapanır; listelerde varsayılan ilk 5  // 10 üzerinden; ilk 3 için en az 2 oy; sıralama için en az 3 maç
+const SEASON_RE = /^\d{4}-\d{2}$/, DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function cleanSeason(c){
+  c = c && typeof c === "object" ? c : {};
+  const list = (Array.isArray(c.list) ? c.list : []).filter(x => x && SEASON_RE.test(x.id) && DAY_RE.test(x.from))
+    .map(x => ({ id: x.id, from: x.from, to: DAY_RE.test(x.to) ? x.to : "" })).slice(0, 60);
+  const cur = typeof c.cur === "string" && list.some(x => x.id === c.cur) ? c.cur : "";
+  const top = Number.isInteger(c.top) && c.top >= 1 && c.top <= 30 ? c.top : TOP_DEF;
+  return { cur, list, top };
+}
 const ACT_MAX = 30, ACT_WIN = 10 * 60000, ACT_LOCK = 24 * 3600000, ACT_WARN = 20;
 
 /* =========================================================
@@ -400,7 +451,7 @@ async function firebaseApi(){
     return null;
   };
   async function withNewAccount(no, pin, steps){
-    const email = `${no.toLowerCase()}.${Date.now().toString(36)}@${DOMAIN}`;
+    const email = `${no.toLowerCase()}.${Date.now().toString(36)}@${DOMAIN}`; // Firebase e-postayı küçük harfe çevirir; kural ikisinin aynı olmasını ister
     busyAuth = true;
     let cred = null;
     try {
@@ -467,6 +518,8 @@ async function firebaseApi(){
         cb("players", out);
       });
       on(col("admins"), "admins", s => cb("admins", rows(s)));
+      // sezon ayarı (1 okuma)
+      on(d("cfg", "sezon"), "season", x => cb("season", cleanSeason(x.exists() ? x.data() : null)));
       // kendi kilit sayacı (1 okuma); adminler ayrıca kilitli hesapları görür
       const me = myNo();
       if (me && NO_RE.test(me)) unsubs.push(F.onSnapshot(d("act", me), x => cb("act", x.exists() ? actRow(x) : null), () => {}));
@@ -485,8 +538,9 @@ async function firebaseApi(){
       if (key === actKey) return; actKey = key;
       actUnsubs.forEach(u => u()); actUnsubs = [];
       live.r = {}; got.r = !ids.length;
-      if (!ids.length){ cbRef("signups", []); cbRef("ballots", []); emitMR(); return; }
-      for (const kind of ["signups", "ballots"]){
+      cbRef("ballots", []);
+      if (!ids.length){ cbRef("signups", []); emitMR(); return; }
+      for (const kind of ["signups"]){
         const q = F.query(col(kind), F.where("matchId", "in", ids.slice(0, 10)));
         actUnsubs.push(F.onSnapshot(q, s => cbRef(kind, rows(s)), e => { cbRef(kind + ":error"); quota(e); }));
       }
@@ -503,6 +557,25 @@ async function firebaseApi(){
       const u = F.onSnapshot(F.query(col("gecmis"), F.where("m", "in", ids.slice(0, 10))), x => cbRef("logs", x.docs.flatMap(g => { const v = g.data({ serverTimestamps: "estimate" });
         return Object.entries(v.e || {}).map(([k, e]) => ({ m: v.m, w: v.w, k: Number(k), s: e.s, a: !!e.a, t: e.t && e.t.toMillis ? e.t.toMillis() : 0 })); })), () => { logsOn = null; });
       logsOn = { key, u }; unsubs.push(u);
+    },
+    // anonim puan: "puanladım" işareti (puansız) + o yılın toplamına tek oy
+    // anonim puan: "puanladım" işareti (puansız) + maçın toplamına tek oy
+    async rate(mid, rater, ratee, score){
+      const uid = auth.currentUser.uid, b = F.writeBatch(db);
+      b.set(d("pr", mid + "_" + uid + "_" + ratee), { m: mid, u: uid, r: rater, t: ratee, at: F.serverTimestamp() });
+      b.set(d("mr", mid), { _k: ratee, [ratee]: { s: F.increment(score), c: F.increment(1) } }, { merge: true });
+      await b.commit();
+    },
+    // sadece admin: maçın ham puan toplamları (1 okuma)
+    async matchRatings(mid){
+      const x = await F.getDoc(d("mr", mid)), out = {};
+      if (x.exists()) for (const [no, v] of Object.entries(x.data())) if (NO_RE.test(no) && v && typeof v === "object") out[no] = { s: Number(v.s) || 0, c: Number(v.c) || 0 };
+      return out;
+    },
+    setSeason: cfg => F.setDoc(d("cfg", "sezon"), cfg),
+    async myRated(mid){
+      const q = F.query(col("pr"), F.where("u", "==", auth.currentUser.uid), F.where("m", "==", mid));
+      return (await F.getDocs(q)).docs.map(x => x.data().t);
     },
     unlock: no => F.setDoc(d("act", no), { w: F.Timestamp.fromMillis(0), n: 0, l: false, t: F.Timestamp.fromMillis(0) }),
     async addGuest(mid, name, pos){ const who = "g-" + Date.now().toString(36), lg = await evOp(mid, who, "in"), b = F.writeBatch(db);
@@ -579,6 +652,7 @@ const ICON = {
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
   ppl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.7 3 2.4 3.5 5.4"/></svg>',
   bar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+  me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4-6.5 8-6.5s7 2.3 8 6.5"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.8.9c.3.1.4.2.5.3.1.2.1.7-.1 1.3z"/></svg>'
 };
@@ -620,7 +694,19 @@ const cleanPlayer = p => ({ name: str(p.name, 40) || "Oyuncu", pos: validPos(p.p
 // Ban durumu: kalıcı ya da süresi dolmamış süreli ban
 const banEnd = p => !p ? 0 : p.banned ? Infinity : (p.banUntil > Date.now() ? p.banUntil : 0);
 const isBanned = p => banEnd(p) > 0;
-let myAct = null, locks = [];
+let myAct = null, locks = [], rated = {}, ratedLoading = {};
+let seasonCfg = { cur: "", list: [], top: TOP_DEF }, selSeason = null;
+const seasonList = () => seasonCfg.list.slice().sort((a, b) => a.from.localeCompare(b.from));
+const curSeason = () => seasonCfg.list.find(x => x.id === seasonCfg.cur) || null;
+const prevSeason = () => { const L = seasonList(), c = curSeason(), i = c ? L.indexOf(c) : L.length; return i > 0 ? L[i - 1] : null; };
+const inSeason = (z, date) => { const x = seasonCfg.list.find(q => q.id === z); return !!x && String(date) >= x.from && (!x.to || String(date) <= x.to); };
+const defSeason = () => seasonCfg.cur || (seasonList().slice(-1)[0] || { id: "all" }).id;
+const zSel = () => selSeason && (selSeason === "all" || seasonCfg.list.some(x => x.id === selSeason)) ? selSeason : defSeason();
+const sznName = z => z === "all" ? "Tüm zamanlar" : z + " sezonu";
+const fmtR = v => v.toFixed(1).replace(".", ",");
+// takım kurarken güç: bu sezonun maç ortalamaları + geçen sezonunkiler yarım ağırlıkla; az maçı olan 6'ya yakın sayılır
+const strengthOf = no => { const cz = seasonCfg.cur || defSeason(), pz = prevSeason(), c = aggregate(cz)[no] || { rs: 0, rn: 0 }, q = (pz && aggregate(pz.id)[no]) || { rs: 0, rn: 0 };
+  return (c.rs + 0.5 * q.rs + RATE_PRIOR * RATE_MIN) / (c.rn + 0.5 * q.rn + RATE_MIN); };
 const lockEnd = a => a && a.l ? (Number(a.w) || 0) + ACT_LOCK : 0;
 const myLockEnd = () => { const e = lockEnd(myAct); return e > Date.now() ? e : 0; };
 const lockOf = no => { const a = locks.find(x => x.id === no), e = lockEnd(a); return e > Date.now() ? e : 0; };
@@ -630,7 +716,10 @@ const cleanTally = a => (Array.isArray(a) ? a : []).slice(0, 40).map(x => ({ key
 const cleanResult = r => ({ matchId: str(r.matchId || r.id, 40), label: str(r.label, 24), date: DATE_RE.test(r.date) ? r.date : "", place: str(r.place, 60), motm: str(r.motm, 60),
   mvpTally: cleanTally(r.mvpTally), mvpWinner: str(r.mvpWinner, 60), teamA: str(r.teamA, 16).trim(), teamB: str(r.teamB, 16).trim(),
   players: (Array.isArray(r.players) ? r.players : []).slice(0, 60).map(p => ({ key: str(p.key, 60), no: p.no ? str(p.no, 12) : null, name: str(p.name, 40),
-    team: p.team === "A" || p.team === "B" ? p.team : null, played: !!p.played, goals: num(p.goals), assists: num(p.assists) })) });
+    team: p.team === "A" || p.team === "B" ? p.team : null, played: !!p.played, goals: num(p.goals), assists: num(p.assists) })),
+  pl: (Array.isArray(r.pl) ? r.pl : []).filter(x => typeof x === "string" && NO_RE.test(x)).slice(0, 60),
+  rt: Object.fromEntries(Object.entries(r.rt && typeof r.rt === "object" ? r.rt : {}).filter(([k, v]) => NO_RE.test(k) && Number.isFinite(Number(v))).slice(0, 60).map(([k, v]) => [k, Math.max(10, Math.min(100, Math.round(Number(v))))])),
+  rtDone: !!r.rtDone });
 
 /* ---------- tarih / harita ---------- */
 const mDate = m => { if (!m || !m.date) return null; const d = new Date(m.date + "T" + (m.time || "20:00")); return isNaN(d) ? null : d; };
@@ -658,7 +747,7 @@ function calLink(m){
 function windowOf(date, time, duration){
   const t = Date.parse((date || "") + "T" + (time || "20:00") + ":00+03:00");
   if (!Number.isFinite(t)) return { startAt: 0, voteFrom: 0, voteUntil: 0 };
-  return { startAt: t, voteFrom: t + (Number(duration) || 60) * 60000, voteUntil: t + 24 * 3600000 };
+  return { startAt: t, voteFrom: t + (Number(duration) || 60) * 60000, voteUntil: t + (Number(duration) || 60) * 60000 + RATE_HOURS * 3600000 };
 }
 const mById = id => matches.find(m => m.id === id) || null;
 const voteState = m => { if (!m || !m.voteFrom) return "none"; const n = Date.now(); return n < m.voteFrom ? "before" : n < m.voteUntil ? "open" : "closed"; };
@@ -670,7 +759,7 @@ function tallyLive(mid){
   ballots.filter(b => b.matchId === mid && b.pickKey && b.pickKey !== b.voter).forEach(b => { const x = c[b.pickKey] ||= { key: b.pickKey, name: b.pickName, n: 0 }; x.n++; });
   return Object.values(c).sort((a, b) => b.n - a.n);
 }
-const tallyOf = r => isLive(r.matchId) ? tallyLive(r.matchId) : (r.mvpTally || []);
+const tallyOf = r => r.mvpTally || [];
 // Oylamanın kazananı: en çok oy; eşitlikte o maçta daha çok gol atan; o da eşitse karar admine kalır
 function winnerOf(t, playersOfMatch){
   if (!t.length) return null;
@@ -681,7 +770,20 @@ function winnerOf(t, playersOfMatch){
   return g(top[0].key) > g(top[1].key) ? top[0].key : null;
 }
 const voteOpenFor = id => { const m = mById(id); return !!m && !m.archived && voteState(m) !== "closed"; };
-const effMotm = r => r.motm || (voteOpenFor(r.matchId) ? "" : (isLive(r.matchId) ? (winnerOf(tallyLive(r.matchId), r.players) || "") : (r.mvpWinner || "")));
+const rtNew = r => !!r.rtDone && !!r.rt && Object.keys(r.rt).length > 0;   // MVP puanlamadan mı geldi (eski anket değil)
+const rtPending = r => { const m = mById(r.matchId); return !r.rtDone && !!m && !m.archived && !!m.voteFrom; };
+const effMotm = r => r.motm || (voteOpenFor(r.matchId) ? "" : (r.mvpWinner || ""));
+// Maç bitince: her oyuncunun o maçtaki ortalaması, en iyi 3 (en az 2 oy) ve birincisi MVP
+function rtSummary(r, mr){
+  if (!Object.keys(mr || {}).length) return { rt: {}, rtDone: true };   // hiç puan verilmemiş: eski MVP ve oylar olduğu gibi kalır
+  const pl = (r.pl && r.pl.length) ? r.pl : (r.players || []).filter(p => p.played && p.no).map(p => p.no);
+  const rt = {}, cand = [];
+  for (const no of pl){ const v = mr[no]; if (!v || !v.c) continue; const avg = Math.round(v.s / v.c * 10); rt[no] = avg;
+    if (v.c >= RT_MINV){ const p = (r.players || []).find(x => x.no === no); cand.push({ key: no, name: p ? rName(p) : pName(no), n: avg, c: v.c }); } }
+  cand.sort((a, b) => b.n - a.n || b.c - a.c);
+  const top = cand.slice(0, 3).map(({ key, name, n }) => ({ key, name, n }));
+  return { rt, mvpTally: top, mvpWinner: winnerOf(top, r.players) || "", rtDone: true };
+}
 
 /* ---------- kadro, yedek, öncelik ----------
    - Her maçta ilk "Geliyorum" diyenler öne geçer.
@@ -772,23 +874,25 @@ function assistProblem(rows, names){
   const bad = Object.keys(a).find(t => a[t] > (g[t] || 0));
   return bad ? (bad === "?" ? "Takımsız oyuncular" : tName(names, bad)) : null;
 }
-let aggCache = null, aggOf = null;
-function aggregate(){
-  if (aggOf === results && aggCache) return aggCache;
+let aggCache = {}, aggOf = null, aggCfg = null;
+function aggregate(z = "all"){
+  if (aggOf !== results || aggCfg !== seasonCfg){ aggCache = {}; aggOf = results; aggCfg = seasonCfg; }
+  if (aggCache[z]) return aggCache[z];
   const agg = {};
-  const rs = results.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const rs = results.filter(r => z === "all" || inSeason(z, r.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   for (const r of rs){
     const sc = teamScore(r), mv = effMotm(r);
     for (const p of (r.players || [])){
       if (!p.played) continue;
-      const a = agg[p.key] ||= { key: p.key, no: p.no || null, name: p.name || "", m: 0, g: 0, a: 0, mvp: 0, w: 0, d: 0, l: 0 };
+      const a = agg[p.key] ||= { key: p.key, no: p.no || null, name: p.name || "", m: 0, g: 0, a: 0, mvp: 0, w: 0, d: 0, l: 0, rs: 0, rn: 0 };
+      if (p.no && r.rt && r.rt[p.no] != null){ a.rs += r.rt[p.no] / 10; a.rn++; }
       a.m++; a.g += Number(p.goals) || 0; a.a += Number(p.assists) || 0;
       if (p.name) a.name = p.name;
       if (mv === p.key) a.mvp++;
       if (sc && (p.team === "A" || p.team === "B")){ const o = p.team === "A" ? "B" : "A"; if (sc[p.team] > sc[o]) a.w++; else if (sc[p.team] < sc[o]) a.l++; else a.d++; }
     }
   }
-  aggOf = results; aggCache = agg;
+  aggCache[z] = agg;
   return agg;
 }
 const aName = a => a.no ? (players[a.no] ? players[a.no].name : a.name || "Oyuncu") : (a.name || "Misafir");
@@ -800,7 +904,8 @@ function formation(n){ const fv = Math.max(1, Math.round(n * 0.2)), df = Math.fl
 const emptyTeams = () => [0, 1].map(t => ({ id: t ? "B" : "A", lines: { FV: [], OS: [], DF: [], KL: [] }, tot: 0 }));
 function autoTeams(kadro, size, m, stats){
   const R = rng(m.teamSeed || m.id);
-  const P = kadro.map(v => { const s = stats[vKey(v)], pp = validPos(v.pos); return { v, pos: pp.length ? pp : ["OS","DF","FV"], r: s && s.m ? (s.g + 0.5 * s.a + 0.5 * s.mvp) / s.m : 0, rnd: R() }; });
+  const P = kadro.map(v => { const s = stats[vKey(v)], pp = validPos(v.pos), form = s && s.m >= 3 ? Math.min((s.g + 0.5 * s.a + 0.5 * s.mvp) / s.m, 2) : 0;
+    return { v, pos: pp.length ? pp : ["OS","DF","FV"], r: (v.guest ? RATE_PRIOR : strengthOf(v.id)) + 0.3 * form, rnd: R() }; });
   const gk = [];
   for (let rank = 0; rank < 3 && gk.length < 2; rank++) for (const p of P){ if (gk.length >= 2) break; if (!gk.includes(p) && p.pos[rank] === "KL"){ p.asg = "KL"; p.rank = rank; gk.push(p); } }
   if (R() < .5) gk.reverse();
@@ -820,6 +925,20 @@ function autoTeams(kadro, size, m, stats){
     }
   }
   teams.forEach(t => { if (t.gk) t.lines.KL.push(t.gk); });
+  // dengele: aynı mevkideki iki oyuncuyu takımlar arasında değiştirmek farkı azaltıyorsa değiştir
+  const tot = t => Object.values(t.lines).flat().reduce((x, p) => x + p.r, 0);
+  for (let it = 0; it < 60; it++){
+    const T0 = tot(teams[0]), T1 = tot(teams[1]), diff = Math.abs(T0 - T1);
+    let best = null;
+    for (const k of ["KL","DF","OS","FV"]) for (const a of teams[0].lines[k]) for (const b of teams[1].lines[k]){
+      const nd = Math.abs((T0 - a.r + b.r) - (T1 - b.r + a.r));
+      if (nd < diff - 1e-9 && (!best || nd < best.nd)) best = { k, a, b, nd };
+    }
+    if (!best) break;
+    const { k, a, b } = best, A = teams[0].lines[k], B = teams[1].lines[k];
+    A[A.indexOf(a)] = b; B[B.indexOf(b)] = a;
+  }
+  teams.forEach(t => { t.tot = tot(t); t.gk = t.lines.KL[0] || null; });
   return teams;
 }
 function buildTeams(kadro, cap, m){
@@ -893,18 +1012,17 @@ function draw(force){
   if (!sess || sess.orphan){ root.innerHTML = viewAuth(); return; }
   const r = route(), adm = isAdmin();
   let body;
-  if (loaded.size < 6) body = `<div class="notice">Yükleniyor…</div>`;
+  if (!["players","admins","matches","results","signups","ballots"].every(k => loaded.has(k))) body = `<div class="notice">Yükleniyor…</div>`;
   else if (sess.no && (isBanned(players[sess.no]) || myLockEnd()) && r.v !== "hesap") body = blockedNotice();
-  else body = r.v === "maclar" ? viewMatches() : r.v === "mac" ? viewMatchDetail(r.id) : r.v === "oyuncular" ? viewPlayers()
+  else body = r.v === "maclar" ? viewMatches() : r.v === "mac" ? viewMatchDetail(r.id) : r.v === "oyuncular" && adm ? viewPlayers()
     : r.v === "oyuncu" ? viewPlayer(r.id) : r.v === "istatistik" ? viewStats() : r.v === "yonetim" && adm ? viewAdmin() : r.v === "hesap" ? viewAccount() : viewWeek();
-  const tabs = [["hafta","Bu hafta",ICON.ball],["maclar","Sonuçlar",ICON.list],["oyuncular","Oyuncular",ICON.ppl],["istatistik","İstatistik",ICON.bar]].concat(adm ? [["yonetim","Yönetim",ICON.gear]] : []);
-  const cur = r.v === "mac" ? "maclar" : r.v === "oyuncu" ? "oyuncular" : r.v;
+  const tabs = [["hafta","Bu hafta",ICON.ball],["maclar","Sonuçlar",ICON.list],].concat(adm ? [["oyuncular","Oyuncular",ICON.ppl]] : [], [["istatistik","İstatistik",ICON.bar]], adm ? [["yonetim","Yönetim",ICON.gear]] : [], [["hesap","Profilim",ICON.me]]);
+  const cur = r.v === "mac" ? "maclar" : r.v === "oyuncu" ? (adm ? "oyuncular" : "istatistik") : r.v;
   const myName = sess.master ? masterName() : (me() ? me().name : "");
   root.innerHTML = `<div class="wrap">
       <header class="top">
         <a class="mark" href="#hafta" aria-label="Fark Halı Saha">${LOGO}<span>HALI SAHA</span></a>
-        <div style="display:flex;align-items:center;gap:10px">${DEMO ? `<span class="demo">DEMO</span>` : ""}
-          <a class="me-btn" href="#hesap"><i>${esc(myName.charAt(0).toUpperCase() || "?")}</i><span>Hesabım</span></a></div>
+        <div style="display:flex;align-items:center;gap:10px">${DEMO ? `<span class="demo">DEMO</span>` : ""}</div>
       </header>
       ${quotaHit ? `<div class="notice" style="margin-bottom:12px"><b>Günlük sınır doldu</b>${QUOTA}</div>` : ""}${sess.master && !masterPwOk() && r.v !== "hesap" ? `<div class="notice" style="margin-bottom:12px"><b>Ana admin şifresini değiştir</b>Kurulumdaki ilk şifre henüz değiştirilmedi. <a href="#hesap">Hesabım</a>'dan uzun ve tahmin edilemez bir şifre koy.</div>` : ""}${body}
     </div>
@@ -968,12 +1086,14 @@ function viewWeek(){
         : `<p class="q bench">⏳ Yedektesin · ${yi + 1}. sıradasın</p>`;
     } else if (mine && mine.status === "out") q = `<p class="q out">❌ Gelmiyorsun</p>`;
     const dis = (!open || busy) ? "disabled" : "";
+    // kayıt kapalıyken de kadrodaki/yedekteki oyuncu "Gelemiyorum" diyebilir
+    const disOut = busy || (!open && !(mine && mine.status === "in")) ? "disabled" : "";
     const posBox = `${posOpen ? `<p style="margin:0 0 8px;font-size:14px;color:var(--muted)">En sevdiğinden başlayarak 3 mevki seç:</p>${posPicker(myPosEdit || pos, "me")}<div class="acts" style="margin:0 0 14px"><button class="btn pri" data-act="savepos">Kaydet</button><button class="btn" data-act="posclose">Vazgeç</button></div>`
         : `<div class="mypos"><span>Mevkilerin: <b>${pos.length ? pos.map(k => POS[k]).join(", ") : "seçilmedi"}</b></span><button class="textbtn" data-act="posopen">Değiştir</button></div>`}`;
     h += `<section class="vote">${q}
       <div class="vbtns">
         <button class="vb yes ${mine && mine.status === "in" ? "sel" : ""}" data-act="in" ${dis}>${mine && mine.status === "in" ? "✓ " : ""}Geliyorum</button>
-        <button class="vb no ${mine && mine.status === "out" ? "sel" : ""}" data-act="out" ${dis}>Gelemiyorum</button>
+        <button class="vb no ${mine && mine.status === "out" ? "sel" : ""}" data-act="out" ${disOut}>Gelemiyorum</button>
       </div>
       ${mine && open ? `<div class="acts" style="margin-top:10px"><button class="textbtn" data-act="clear">Cevabımı sil</button></div>` : ""}
       
@@ -981,7 +1101,8 @@ function viewWeek(){
     </section>`;
   }
 
-  h += viewBallot(m, kadro);
+  h += viewBallot(m);
+  h += viewRate(m.id);
   const filled = Math.min(kadro.length, cap);
   h += `<div class="count"><div class="big">${pad(filled)}<span>/${cap}</span></div>
       <div class="meta">${cap - filled > 0 ? `<b>${cap - filled} yer boş</b>` : "<b>Kadro doldu</b>"}<br>${yedek.length} yedek · ${outs.length} gelmiyor</div></div>
@@ -1015,24 +1136,33 @@ function viewWeek(){
   return h;
 }
 
-function viewBallot(m, kadro){
-  const st = voteState(m); if (st === "none" || st === "before") return "";
-  const mine = sess.no ? ballots.find(b => b.matchId === m.id && b.voter === sess.no) : null;
-  const cnt = ballots.filter(b => b.matchId === m.id).length;
-  if (st === "open"){
-    const amIn = !!sess.no && kadro.some(v => v.id === sess.no);
-    let h = `<section class="sec"><div class="ballot"><div class="bh"><b>${esc(m.label)} · maçın oyuncusunu seç</b><small>Kapanış: ${esc(fmtWhenMs(m.voteUntil))} · ${cnt} kişi oy verdi</small></div>`;
-    if (!amIn) return h + `<p class="hint" style="margin:12px 16px 14px">Sadece maçta oynayanlar oy verebilir.</p></div></section>`;
-    h += kadro.filter(v => v.id !== sess.no).map(v => `<button class="opt ${mine && mine.pick === v.id ? "sel" : ""}" data-act="ballot" data-id="${esc(v.id)}" ${busy ? "disabled" : ""}><span class="rad"></span><span class="nm">${esc(vName(v))}</span>${posTag(v.pos)}</button>`).join("");
-    return h + `${mine ? `<p class="hint" style="margin:10px 16px 14px">Oyun kaydedildi.</p>` : `<div style="height:6px"></div>`}</div></section>`;
-  }
-  const res = results.find(r => r.matchId === m.id), t = tallyLive(m.id);
-  if (!t.length && !(res && res.motm)) return "";
-  const wk = res ? effMotm(res) : winnerOf(t, []);
-  const x = t.find(q => q.key === wk);
-  const nm = wk ? (wk.startsWith("n:") ? (x ? x.name : "Misafir") : pName(wk)) : "";
-  return `<section class="sec">${wk ? `<${res ? `a href="#mac-${esc(m.id)}"` : "div"} class="mvp" style="text-decoration:none"><div><small>${esc(m.label)} · maçın oyuncusu</small><br><b>${esc(nm)}</b></div><small>${x && !(res && res.motm) ? x.n + " oy" : "Admin seçti"}</small></${res ? "a" : "div"}>`
-    : `<p class="hint">Oylamada eşitlik çıktı, kararı admin verecek.</p>`}</section>`;
+function rateOpen(m){ const now = Date.now(); return !!m && !m.archived && !!m.voteFrom && now >= m.voteFrom - RATE_EARLY && now < m.voteUntil; }
+// kimler puanlayabilir: sonuç girildiyse oynayanlar, girilmediyse kadrodakiler
+function ratePool(mid){
+  const r = results.find(x => x.matchId === mid);
+  if (r && Array.isArray(r.pl) && r.pl.length) return r.pl.map(no => { const p = (r.players || []).find(x => x.no === no); return { no, name: p ? rName(p) : (players[no] && players[no].name) || "Oyuncu" }; });
+  const m = mById(mid); if (!m || m.archived) return [];
+  return derive(mid).kadro.filter(s => !s.guest && NO_RE.test(s.id)).map(s => ({ no: s.id, name: (players[s.id] && players[s.id].name) || s.name || "Oyuncu" }));
+}
+function viewRate(mid){
+  const m = mById(mid), pool = sess && sess.no && m && rateOpen(m) ? ratePool(mid) : [];
+  if (!pool.some(p => p.no === sess.no) || isBanned(players[sess.no])) return "";
+  if (!rated[mid]){ if (!ratedLoading[mid]){ ratedLoading[mid] = true; api.myRated(mid).then(ids => { rated[mid] = new Set(ids); render(); }).catch(() => { ratedLoading[mid] = false; }); } return ""; }
+  const others = pool.filter(p => p.no !== sess.no);
+  if (!others.length) return "";
+  const done = others.filter(p => rated[mid].has(p.no)).length;
+  const until = fmtWhenMs(m.voteUntil);
+  return `<section class="sec rate"><div class="sh"><h2>Birlikte oynadıklarını puanla</h2><span class="n">${done}/${others.length}</span></div>
+    <p class="hint" style="margin:0 0 8px">10 üzerinden, isteğe bağlı ve anonim. Puanlar kimseye gösterilmez. Kapanış: ${esc(until)}. Sonra maçın en iyi 3 oyuncusu ve MVP açıklanır.</p>
+    <ul class="list">${others.map(p => rated[mid].has(p.no)
+      ? `<li class="li"><span class="nm">${esc(p.name)}</span><span class="tm">✓ puanlandı</span></li>`
+      : `<li class="li rli"><span class="nm">${esc(p.name)}</span><span class="nums">${Array.from({ length: RATE_MAX }, (_, i) => i + 1).map(n => `<button class="num" data-act="rate" data-mid="${esc(mid)}" data-id="${esc(p.no)}" data-n="${n}" aria-label="${n} puan">${n}</button>`).join("")}</span></li>`).join("")}</ul></section>`;
+}
+function viewBallot(m){
+  const res = results.find(r => r.matchId === m.id); if (!res) return "";
+  const wk = effMotm(res); if (!wk) return "";
+  const p = (res.players || []).find(x => x.key === wk), nm = p ? rName(p) : pName(wk);
+  return `<section class="sec"><a href="#mac-${esc(m.id)}" class="mvp" style="text-decoration:none"><div><small>${esc(m.label)} · maçın oyuncusu</small><br><b>${esc(nm)}</b></div><small>Detay ›</small></a></section>`;
 }
 
 function viewTeams(m, kadro, yedek, cap){
@@ -1079,10 +1209,14 @@ function viewMatchDetail(id){
   const sub = `${r.label ? esc(r.label) + " · " : ""}${esc(shortDate(r.date))}${r.place ? " · " + esc(r.place) : ""}`;
   h += sc ? `<section class="pitch score"><span class="circle"></span><span class="t a">${esc(tName(r, "A"))}</span><span class="s">${sc.A} – ${sc.B}</span><span class="t">${esc(tName(r, "B"))}</span><span class="sub">${sub}</span></section>`
           : `<h1 class="h1">${esc(r.label || shortDate(r.date))}</h1><p class="hint">${sub}</p>`;
-  if (mv) h += `<div class="mvp"><div><small>Maçın oyuncusu</small><br><b>${plink(mv.no, rName(mv))}</b></div><small style="text-align:right">${r.motm ? "Admin seçti" : `${(tl.find(x => x.key === mk) || { n: 0 }).n} oy`}</small></div>`;
-  else if (voteOpenFor(r.matchId) && lm) h += `<p class="hint">Maçın oyuncusu oylaması sürüyor. Kapanış: ${esc(fmtWhenMs(lm.voteUntil))}.</p>`;
+  if (mv) h += `<div class="mvp"><div><small>Maçın oyuncusu</small><br><b>${plink(mv.no, rName(mv))}</b></div><small style="text-align:right">${r.motm ? "Admin seçti" : rtNew(r) ? "en yüksek puan" : `${(tl.find(x => x.key === mk) || { n: 0 }).n} oy`}</small></div>`;
+  else if (voteOpenFor(r.matchId) && lm) h += `<p class="hint">Oyuncu puanlaması sürüyor. ${esc(fmtWhenMs(lm.voteUntil))} kapanınca en iyi 3 ve MVP açıklanacak.</p>`;
+  else if (rtPending(r)) h += `<p class="hint">Puanlama kapandı, sonuçlar birazdan açıklanacak.</p>`;
+  else if (tl.length && rtNew(r)) h += `<p class="hint">İlk sırada eşitlik çıktı, maçın oyuncusunu admin seçecek.</p>`;
   else if (tl.length) h += `<p class="hint">Oylamada eşitlik çıktı, kararı admin verecek.</p>`;
-  if (tl.length && !voteOpenFor(r.matchId)) h += `<section class="sec"><div class="sh"><h2>MVP oylaması</h2><span class="n">${tot} oy</span></div><ul class="list">
+  if (tl.length && rtNew(r)) h += `<section class="sec"><div class="sh"><h2>Maçın en iyileri</h2></div><ul class="list">
+    ${tl.slice(0, 3).map((x, i) => `<li class="li"><span class="rk">${["🥇","🥈","🥉"][i]}</span><span class="nm">${plink(x.key, players[x.key] ? players[x.key].name : x.name)}</span><span class="pos">${fmtR(x.n / 10)}</span></li>`).join("")}</ul></section>`;
+  if (tl.length && !rtNew(r) && !voteOpenFor(r.matchId)) h += `<section class="sec"><div class="sh"><h2>MVP oylaması</h2><span class="n">${tot} oy</span></div><ul class="list">
     ${tl.slice(0, 5).map(x => `<li class="li" style="display:block"><div style="display:flex;justify-content:space-between"><span class="nm">${plink(x.key.startsWith("n:") ? null : x.key, x.key.startsWith("n:") ? x.name : (players[x.key] ? players[x.key].name : x.name))}</span><span class="pos">${x.n} oy</span></div><div class="bar"><i style="width:${Math.round(x.n / tot * 100)}%"></i></div></li>`).join("")}</ul></section>`;
   const scorers = ps.filter(p => p.goals).sort((a, b) => b.goals - a.goals);
   if (scorers.length) h += `<section class="sec"><div class="sh"><h2>Goller</h2><span class="n">${scorers.reduce((s, p) => s + p.goals, 0)}</span></div><ul class="list">
@@ -1095,6 +1229,7 @@ function viewMatchDetail(id){
   h += `</section>`;
   if (isAdmin()) h += `<div class="acts" style="margin-top:20px"><button class="btn" data-act="draft" data-id="${esc(r.matchId)}">Sonucu düzenle</button>
     <button class="btn danger" data-act="delres" data-id="${esc(r.matchId)}">${confirmKey === "del:" + r.matchId ? "Emin misin? Sil" : "Sonucu sil"}</button></div>`;
+  h += viewRate(id);
   return h;
 }
 
@@ -1111,21 +1246,14 @@ function viewPlayers(){
 }
 function viewPlayer(no){
   const p = players[no];
-  if (!p) return `<div class="notice"><b>Oyuncu bulunamadı</b><a href="#oyuncular">Oyunculara dön</a></div>`;
-  const s = aggregate()[no] || { m: 0, g: 0, a: 0, mvp: 0, w: 0, d: 0, l: 0 };
+  const back = isAdmin() ? `<a href="#oyuncular">‹ Oyuncular</a>` : `<a href="#istatistik">‹ İstatistik</a>`;
+  if (!p) return `<div class="notice"><b>Oyuncu bulunamadı</b>${back}</div>`;
   const adm = isAdmin(), adminRec = admins.find(a => a.no === no);
-  let h = `<p class="hint" style="margin-top:16px"><a href="#oyuncular">‹ Oyuncular</a></p>
+  let h = `<p class="hint" style="margin-top:16px">${back}</p>
     <h1 class="h1">${esc(p.name)}</h1>
     <p class="hint" style="margin:0">${validPos(p.pos).map(k => POS[k]).join(" › ") || "Mevki seçilmedi"}${isBanned(p) ? ` · <b style="color:var(--red)">${banEnd(p) === Infinity ? "banlı" : "banlı, bitiş: " + esc(fmtEnd(banEnd(p)))}</b>` : ""}</p>
-    <div class="grid">
-      <div><b>${s.m}</b><small>Maç</small></div><div><b>${s.g}</b><small>Gol</small></div><div><b>${s.a}</b><small>Asist</small></div>
-      <div><b>${s.mvp}</b><small>Maçın oyuncusu</small></div><div><b>${s.m ? (s.g / s.m).toFixed(1) : "0.0"}</b><small>Gol / maç</small></div><div><b>${s.w}-${s.d}-${s.l}</b><small>G-B-M</small></div>
-    </div>`;
-  const hist = results.filter(r => (r.players || []).some(x => x.key === no && x.played)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  h += `<section class="sec"><div class="sh"><h2>Maçları</h2><span class="n">${hist.length}</span></div>${hist.length ? `<ul class="list">${hist.map(r => {
-      const x = r.players.find(q => q.key === no), sc = teamScore(r);
-      let res = ""; if (sc && (x.team === "A" || x.team === "B")){ const o = x.team === "A" ? "B" : "A"; res = sc[x.team] > sc[o] ? "G" : sc[x.team] < sc[o] ? "M" : "B"; }
-      return `<a class="li" href="#mac-${esc(r.matchId)}"><span class="tm" style="width:92px">${esc(shortDate(r.date))}</span><span class="nm">${x.goals || 0} gol · ${x.assists || 0} asist${effMotm(r) === no ? `<span class="tag y">MVP</span>` : ""}</span>${res ? `<span class="pos">${res}</span>` : ""}<span class="chev">›</span></a>`; }).join("")}</ul>` : `<p class="hint">Henüz maç kaydı yok.</p>`}</section>`;
+`;
+  h += statsBlock(no);
   if (adm){
     const rs = resetShown && resetShown.no === no && Date.now() < resetShown.until ? resetShown : null;
     h += `<section class="sec"><div class="sh"><h2>Yönetici işlemleri</h2></div><div class="panel">
@@ -1150,21 +1278,54 @@ function viewPlayer(no){
   return h;
 }
 
+const ZERO = { m: 0, g: 0, a: 0, mvp: 0, w: 0, d: 0, l: 0 };
+function seasonChips(){
+  const L = seasonList(); if (!L.length) return "";
+  const z = zSel();
+  return `<div class="seg szn">${L.slice().reverse().map(x => `<button data-act="season" data-k="${esc(x.id)}" class="${z === x.id ? "on" : ""}">${esc(x.id)}</button>`).join("")}<button data-act="season" data-k="all" class="${z === "all" ? "on" : ""}">Tümü</button></div>`;
+}
+function statsBlock(no){
+  const z = zSel(), s = aggregate(z)[no] || ZERO, L = seasonList().slice().reverse();
+  let h = seasonChips() + `<div class="grid">
+      <div><b>${s.m}</b><small>Maç</small></div><div><b>${s.g}</b><small>Gol</small></div><div><b>${s.a}</b><small>Asist</small></div>
+      <div><b>${s.mvp}</b><small>Maçın oyuncusu</small></div><div><b>${s.m ? (s.g / s.m).toFixed(1) : "0.0"}</b><small>Gol / maç</small></div><div><b>${s.w}-${s.d}-${s.l}</b><small>G-B-M</small></div>
+    </div>`;
+  // sezon sezon özet (maçkolik gibi)
+  if (L.length){
+    const rows = L.map(x => ({ x, a: aggregate(x.id)[no] || ZERO })).filter(o => o.a.m);
+    const t = aggregate("all")[no] || ZERO;
+    if (rows.length) h += `<section class="sec"><div class="sh"><h2>Sezonlar</h2></div><div class="tblw"><table class="tbl szt"><thead><tr><th>Sezon</th><th>M</th><th>G</th><th>A</th><th>MVP</th></tr></thead><tbody>
+      ${rows.map(o => `<tr><td>${esc(o.x.id)}</td><td>${o.a.m}</td><td>${o.a.g}</td><td>${o.a.a}</td><td>${o.a.mvp}</td></tr>`).join("")}
+      <tr class="mine"><td><b>Toplam</b></td><td>${t.m}</td><td>${t.g}</td><td>${t.a}</td><td>${t.mvp}</td></tr></tbody></table></div></section>`;
+  }
+  const hist = results.filter(r => (r.players || []).some(x => x.key === no && x.played) && (z === "all" || inSeason(z, r.date))).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  h += `<section class="sec"><div class="sh"><h2>Maçları${z === "all" ? "" : " · " + esc(z)}</h2><span class="n">${hist.length}</span></div>${hist.length ? `<ul class="list">${hist.map(r => {
+      const x = r.players.find(q => q.key === no), sc = teamScore(r);
+      let res = ""; if (sc && (x.team === "A" || x.team === "B")){ const o = x.team === "A" ? "B" : "A"; res = sc[x.team] > sc[o] ? "G" : sc[x.team] < sc[o] ? "M" : "B"; }
+      return `<a class="li" href="#mac-${esc(r.matchId)}"><span class="tm" style="width:92px">${esc(shortDate(r.date))}</span><span class="nm">${x.goals || 0} gol · ${x.assists || 0} asist${effMotm(r) === no ? `<span class="tag y">MVP</span>` : ""}</span>${res ? `<span class="pos">${res}</span>` : ""}<span class="chev">›</span></a>`; }).join("")}</ul>` : `<p class="hint">Bu dönemde maçı yok.</p>`}</section>`;
+  return h;
+}
+
 /* ---------- istatistik ---------- */
+// admin: MVP ve reyting listesinde kaç kişi görünsün
+const topCtl = () => isAdmin() ? `<div class="topn"><span>Kaç kişi görünsün</span><button class="btn" data-act="topn" data-d="-1" ${seasonCfg.top <= 1 ? "disabled" : ""} aria-label="Azalt">−</button><b>${seasonCfg.top}</b><button class="btn" data-act="topn" data-d="1" ${seasonCfg.top >= 30 ? "disabled" : ""} aria-label="Artır">+</button><small>sadece adminler görür</small></div>` : "";
 function viewStats(){
-  const rows = Object.values(aggregate());
-  if (!rows.length) return `<div class="notice"><b>Henüz istatistik yok</b>Maç sonuçları girildikçe gol krallığı ve sıralamalar burada görünecek.</div>`;
-  const by = { g: (a, b) => b.g - a.g || a.m - b.m, a: (a, b) => b.a - a.a || b.g - a.g, mvp: (a, b) => b.mvp - a.mvp || b.g - a.g, m: (a, b) => b.m - a.m || b.g - a.g };
-  const king = rows.slice().sort(by.g)[0], mvpK = rows.slice().sort(by.mvp)[0];
+  const z = zSel(), rows = Object.values(aggregate(z));
+  if (!rows.length) return `<h1 class="h1">İstatistik</h1>${seasonChips()}<div class="notice"><b>${z === "all" ? "Henüz istatistik yok" : esc(z) + " sezonunda henüz maç yok"}</b>Maç sonuçları girildikçe gol krallığı ve sıralamalar burada görünecek.</div>`;
+  const by = { g: (a, b) => b.g - a.g || a.m - b.m, a: (a, b) => b.a - a.a || b.g - a.g, mvp: (a, b) => b.mvp - a.mvp || b.g - a.g, m: (a, b) => b.m - a.m || b.g - a.g, rt: (a, b) => b.g - a.g || a.m - b.m };
+  const king = rows.slice().sort(by.g)[0], astK = rows.slice().sort(by.a)[0], mvpK = rows.slice().sort(by.mvp)[0];
   rows.sort(by[statSort]);
-  let h = `<h1 class="h1">İstatistik</h1>`;
-  if (king && king.g) h += `<section class="pitch king"><span class="circle"></span><div><small>Gol kralı</small><div class="who">${plink(king.no, aName(king))}</div></div><div class="g">${king.g}<span>GOL</span></div></section>`;
-  if (mvpK && mvpK.mvp) h += `<section class="king dark" style="margin-top:8px"><div><small>En çok maçın oyuncusu</small><div class="who">${plink(mvpK.no, aName(mvpK))}</div></div><div class="g">${mvpK.mvp}<span>MVP</span></div></section>`;
+  let h = `<h1 class="h1">İstatistik</h1>${seasonChips()}`;
+  const board = rows.filter(r => r.no && r.rn >= RT_BOARD).map(r => ({ ...r, avg: r.rs / r.rn })).sort((a, b) => b.avg - a.avg || b.rn - a.rn).slice(0, seasonCfg.top);
+  const tiles = [["g", "Gol kralı", king, king && king.g, "gol"], ["a", "Asist kralı", astK, astK && astK.a, "asist"], ["mvp", "En çok MVP", mvpK, mvpK && mvpK.mvp, "MVP"], ["rt", "Reyting lideri", board[0], board[0] && fmtR(board[0].avg), "puan"]].filter(t => t[3]);
+  if (tiles.length) h += `<section class="leaders">${tiles.map(([k, l, r, v, u]) => `<button class="ld ${statSort === k ? "on" : ""}" data-act="sort" data-k="${k}"><small>${l}</small><b class="v">${esc(String(v))}<i>${u}</i></b><span class="w">${esc(aName(r))}</span></button>`).join("")}</section>`;
   const hl = k => statSort === k ? "hl" : "";
-  h += `<div class="seg">${[["g","Gol"],["a","Asist"],["mvp","MVP"],["m","Maç"]].map(([k, l]) => `<button data-act="sort" data-k="${k}" class="${statSort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  h += `<div class="seg">${[["g","Gol"],["a","Asist"],["mvp","MVP"],["m","Maç"],["rt","Reyting"]].map(([k, l]) => `<button data-act="sort" data-k="${k}" class="${statSort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${statSort === "rt" ? `<p class="hint" style="margin:0 0 8px">Maç başına ortalama oyuncu puanı. İlk ${seasonCfg.top} gösterilir; listeye girmek için en az ${RT_BOARD} puanlanmış maç gerekir.</p>${topCtl()}${board.length ? `<div class="tblw"><table class="tbl"><thead><tr><th>#</th><th>Oyuncu</th><th>Maç</th><th>Puan</th></tr></thead><tbody>${board.map((r, i) => `<tr class="${r.no === sess.no ? "mine" : ""}"><td>${i + 1}</td><td>${plink(r.no, aName(r))}</td><td>${r.rn}</td><td class="hl">${fmtR(r.avg)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">Henüz yeterli puan yok.</p>`}` : `
     ${sBox("istatistik", isAdmin() ? "İsim ya da öğrenci no ara" : "İsim ara")}
-    ${sList("istatistik", rows.map((r, i) => ({ key: sKey(aName(r), r.no), row: () => `<tr class="${r.no && r.no === sess.no ? "mine" : ""}"><td>${i + 1}</td><td>${plink(r.no, aName(r))}</td><td class="${hl("m")}">${r.m}</td><td class="${hl("g")}">${r.g}</td><td class="${hl("a")}">${r.a}</td><td class="${hl("mvp")}">${r.mvp}</td></tr>` })))}
-    <div class="tblw"><table class="tbl"><thead><tr><th>#</th><th>Oyuncu</th><th>M</th><th>G</th><th>A</th><th>MVP</th></tr></thead><tbody id="sl-istatistik">${sRows("istatistik")}</tbody></table></div><div id="sf-istatistik">${sFoot("istatistik")}</div>`;
+    ${statSort === "mvp" ? `<p class="hint" style="margin:0 0 8px">En çok maçın oyuncusu seçilenler. İlk ${seasonCfg.top} gösterilir.</p>${topCtl()}` : ""}
+    ${sList("istatistik", (statSort === "mvp" ? rows.filter(r => r.mvp > 0).slice(0, seasonCfg.top) : rows).map((r, i) => ({ key: sKey(aName(r), r.no), row: () => `<tr class="${r.no && r.no === sess.no ? "mine" : ""}"><td>${i + 1}</td><td>${plink(r.no, aName(r))}</td><td class="${hl("m")}">${r.m}</td><td class="${hl("g")}">${r.g}</td><td class="${hl("a")}">${r.a}</td><td class="${hl("mvp")}">${r.mvp}</td></tr>` })))}
+    <div class="tblw"><table class="tbl"><thead><tr><th>#</th><th>Oyuncu</th><th>M</th><th>G</th><th>A</th><th>MVP</th></tr></thead><tbody id="sl-istatistik">${sRows("istatistik")}</tbody></table></div><div id="sf-istatistik">${sFoot("istatistik")}</div>`}`;
   return h;
 }
 
@@ -1174,6 +1335,7 @@ function viewAccount(){
   let h = `<h1 class="h1">${sess.master ? esc(masterName()) : esc(p ? p.name : "")}</h1>
     <p class="hint" style="margin:0">${sess.master ? "Ana admin hesabıyla giriş yaptın." : "Öğrenci no: <span class='pos'>" + esc(sess.no) + "</span>"}${isAdmin() && !sess.master ? " · admin" : ""}</p>`;
   if (p && (isBanned(p) || myLockEnd())) h += blockedNotice();
+  if (p) h += statsBlock(sess.no);
   if (p && !isBanned(p) && !myLockEnd()){
     const arr = myPosEdit || validPos(p.pos);
     h += `<section class="sec"><div class="sh"><h2>Mevki tercihim</h2></div><div class="panel">
@@ -1208,16 +1370,38 @@ function matchForm(){
       <label class="f full"><span>Konum <em>· Google Maps linki, koordinat (41.02, 28.89) ya da adres</em></span><input type="text" maxlength="300" data-f="loc" placeholder="https://maps.app.goo.gl/…" value="${esc(formVal("loc"))}"></label>
     </div><div class="acts"><button class="btn pri" data-act="msave">${isNew ? "Maçı aç" : "Kaydet"}</button><button class="btn" data-act="mcancel">Vazgeç</button></div></div>`;
 }
+const isoDay = (t = Date.now()) => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+function sznDef(){
+  const L = seasonList(), n = new Date(); let y = n.getMonth() >= 6 ? n.getFullYear() : n.getFullYear() - 1;
+  const ids = new Set(L.map(x => x.id)); while (ids.has(`${y}-${String(y + 1).slice(2)}`)) y++;
+  const last = L[L.length - 1], after = last ? isoDay(new Date((last.to || last.from) + "T12:00:00").getTime() + 86400000) : `${y}-09-01`;
+  return { id: `${y}-${String(y + 1).slice(2)}`, from: L.length ? (isoDay() > after ? isoDay() : after) : after };
+}
+let sznForm = false, topSave = null;
+function viewSeasonAdmin(){
+  const cs = curSeason(), L = seasonList(), df = sznDef(), showForm = !cs || sznForm;
+  return `<section class="sec"><div class="sh"><h2>Sezon</h2></div><div class="panel szp">
+    <div class="szs"><span class="dot ${cs ? "on" : ""}"></span><div><b>${cs ? esc(cs.id) + " sezonu açık" : "Açık sezon yok"}</b><small>${cs ? "Başlangıç: " + esc(fmtDay(cs.from)) + ". İstatistikler bu sezona sayılıyor." : L.length ? "Yeni sezonu başlatınca istatistikler sıfırdan sayılmaya başlar." : "Başlatınca istatistikler sezona göre ayrılır."}</small></div></div>
+    ${cs && !sznForm ? `<div class="acts"><button class="btn" data-act="sznnew">Yeni sezona geç</button><button class="btn danger" data-act="sznend">${confirmKey === "sznend" ? "Emin misin? Bitir" : "Sezonu bitir"}</button></div>
+      <p class="hint" style="margin:8px 0 0">Mayıs/Haziran'da <b>Sezonu bitir</b>, Eylül'de <b>Sezonu başlat</b>. İstersen <b>Yeni sezona geç</b> ile ikisini birden yaparsın.</p>` : ""}
+    ${showForm ? `<div class="fg" style="margin-top:12px"><label class="f"><span>Yeni sezonun adı</span><input type="text" id="sznName" maxlength="7" value="${esc(df.id)}" placeholder="2027-28"></label>
+       <label class="f"><span>Başlangıç tarihi</span><input type="date" id="sznFrom" value="${esc(df.from)}"></label></div>
+       <div class="acts"><button class="btn pri" data-act="sznstart">Sezonu başlat</button>${cs ? `<button class="btn" data-act="sznnew">Vazgeç</button>` : ""}</div>
+       ${cs ? `<p class="hint" style="margin:8px 0 0">${esc(cs.id)} sezonu, yeni sezonun başlangıcından bir gün önce biter.</p>` : ""}` : ""}
+    ${L.length ? `<ul class="szl">${L.slice().reverse().map(x => `<li><b>${esc(x.id)}</b><span>${esc(fmtDay(x.from))} – ${x.to ? esc(fmtDay(x.to)) : "devam ediyor"}</span></li>`).join("")}</ul>` : ""}
+  </div></section>`;
+}
 function viewAdmin(){
   const act = activeMatches(), L = lineups();
-  let h = `<h1 class="h1">Yönetim</h1>
+  let h = `<h1 class="h1">Yönetim</h1>${viewSeasonAdmin()}
     <section class="sec"><div class="sh"><h2>Bu haftanın maçları</h2><span class="n">${act.length}</span></div>`;
   if (!act.length && formFor !== "new") h += `<p class="hint" style="margin-top:0">Henüz açık maç yok.</p>`;
   for (const m of act){
     const x = L[m.id], hasRes = results.some(r => r.matchId === m.id), vs = voteState(m);
     h += `<div class="panel" style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${esc(mTitle(m))}</h3><span class="badge ${m.open ? "" : "y"}">${m.open ? "kayıt açık" : "kayıt kapalı"}</span></div>
-      <p class="hint" style="margin:6px 0 0">Kadro ${Math.min(x.kadro.length, x.cap)}/${x.cap} · ${x.yedek.length} yedek · sonuç ${hasRes ? "girildi" : "girilmedi"}${vs === "open" ? " · MVP oylaması sürüyor" : ""}</p>
+      <p class="hint" style="margin:6px 0 0">Kadro ${Math.min(x.kadro.length, x.cap)}/${x.cap} · ${x.yedek.length} yedek · sonuç ${hasRes ? "girildi" : "girilmedi"}${vs === "open" ? " · puanlama sürüyor" : ""}</p>
       <div class="acts">
         <button class="btn" data-act="medit" data-id="${esc(m.id)}">Düzenle</button>
         <button class="btn" data-act="toggle" data-id="${esc(m.id)}">${m.open ? "Kaydı kapat" : "Kaydı aç"}</button>
@@ -1252,7 +1436,7 @@ function viewAdmin(){
   return h;
 }
 function weekendWarn(act){
-  if (act.some(m => voteState(m) === "open")) return "MVP oylaması sürüyor! Yine de bitir";
+  if (act.some(m => voteState(m) === "open")) return "Oyuncu puanlaması sürüyor! Yine de bitir";
   if (act.some(m => !results.some(r => r.matchId === m.id))) return "Sonucu girilmemiş maç var! Yine de bitir";
   return "Emin misin? Haftayı bitir";
 }
@@ -1337,17 +1521,15 @@ function startDraft(id){
   if (location.hash !== "#yonetim") location.hash = "yonetim";
   render(true); setTimeout(() => { const el = document.querySelector(".res"); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
 }
-// Admin: oylaması kapanmış aktif maçların MVP özetini sonuca yaz (arşivden sonra oylar okunmaz)
-const mvpSummary = id => { const t = tallyLive(id), r = results.find(x => x.matchId === id); return { mvpTally: t, mvpWinner: winnerOf(t, r ? r.players : []) || "" }; };
+// Admin: puanlaması kapanmış aktif maçların ortalamalarını, ilk 3'ünü ve MVP'sini sonuca yaz
+async function ratingSummary(mid){ const r = results.find(x => x.matchId === mid); if (!r || r.rtDone) return null; return rtSummary(r, await api.matchRatings(mid)); }
 let syncing = false; const syncFailed = new Set();
 async function syncSummaries(){
-  if (syncing || !isAdmin() || !loaded.has("ballots")) return;
+  if (syncing || !isAdmin() || !loaded.has("results")) return;
   for (const m of activeMatches()){
     if (voteState(m) !== "closed" || syncFailed.has(m.id)) continue;
-    const r = results.find(x => x.matchId === m.id); if (!r) continue;
-    const s = mvpSummary(m.id);
-    if (JSON.stringify(s.mvpTally) === JSON.stringify(r.mvpTally) && s.mvpWinner === r.mvpWinner) continue;
-    syncing = true; try { await api.patchResult(m.id, s); } catch(_){ syncFailed.add(m.id); } syncing = false; return;
+    const r = results.find(x => x.matchId === m.id); if (!r || r.rtDone) continue;
+    syncing = true; try { const s = await ratingSummary(m.id); if (s) await api.patchResult(m.id, s); } catch(_){ syncFailed.add(m.id); } syncing = false; return;
   }
 }
 
@@ -1406,6 +1588,11 @@ document.addEventListener("click", e => {
       if (a === "in" && pos.length < 3){ toast("Önce 3 mevki seç."); posOpen = true; render(true); return; }
       guard(async () => { await api.signup(mid, sess.no, a, a === "in" ? pos : []); toast(a === "in" ? m.label + ": geliyorum" : m.label + ": gelemiyorum"); }); break;
     }
+    case "rate": {
+      const n = Number(b.dataset.n), mid2 = b.dataset.mid;
+      if (!(n >= 1 && n <= RATE_MAX) || !rated[mid2] || rated[mid2].has(id)) return;
+      guard(async () => { await api.rate(mid2, sess.no, id, n); rated[mid2].add(id); toast(`${n} puan verdin. Anonim kaydedildi.`); render(true); }); break;
+    }
     case "ballot": {
       const v = x && x.kadro.find(s => s.id === id); if (!v || id === sess.no) return;
       guard(async () => { await api.castBallot(mid, sess.no, id, vKey(v), vName(v)); toast("Oyun kaydedildi: " + vName(v)); }); break;
@@ -1445,6 +1632,24 @@ document.addEventListener("click", e => {
       for (const s of signups.filter(s => s.id === id && s.status === "in" && isLive(s.matchId))) await api.signupPos(s.matchId, id, pos).catch(() => {});
       admPos = null; toast("Mevkiler güncellendi"); }); break; }
     case "sort": statSort = b.dataset.k; render(true); break;
+    case "season": selSeason = b.dataset.k; render(true); break;
+    case "sznnew": sznForm = !sznForm; render(true); break;
+    case "topn": { const n = Math.max(1, Math.min(30, seasonCfg.top + Number(b.dataset.d))); if (n === seasonCfg.top) return;
+      seasonCfg = { ...seasonCfg, top: n }; render(true);
+      clearTimeout(topSave); topSave = setTimeout(() => guard(async () => { await api.setSeason({ top: seasonCfg.top, cur: seasonCfg.cur, list: seasonCfg.list }); toast("Listelerde ilk " + seasonCfg.top + " kişi görünecek"); }), 700); break; }
+    case "sznend": { const cs = curSeason(); if (!cs || !twoStep("sznend")) return;
+      const today = isoDay(), cfg = { top: seasonCfg.top, cur: "", list: seasonCfg.list.map(x => x.id === cs.id ? { ...x, to: today < x.from ? x.from : today } : x) };
+      guard(async () => { await api.setSeason(cfg); toast(cs.id + " sezonu bitti"); }); break; }
+    case "sznstart": {
+      const id = ($("#sznName").value || "").trim(), from = $("#sznFrom").value || "", L = seasonList(), last = L[L.length - 1];
+      if (!SEASON_RE.test(id) || (Number(id.slice(0, 4)) + 1) % 100 !== Number(id.slice(5))){ toast("Sezon adı 2026-27 gibi olmalı."); return; }
+      if (L.some(x => x.id === id)){ toast("Bu sezon zaten var."); return; }
+      if (!DAY_RE.test(from)){ toast("Başlangıç tarihini seç."); return; }
+      const cs = curSeason(), dayBefore = isoDay(new Date(from + "T12:00:00").getTime() - 86400000);
+      if (cs && from <= cs.from){ toast("Başlangıç, " + cs.id + " sezonunun başlangıcından sonra olmalı."); return; }
+      if (!cs && last && from <= (last.to || last.from)){ toast("Başlangıç, önceki sezonun bitişinden sonra olmalı."); return; }
+      const cfg = { top: seasonCfg.top, cur: id, list: L.map(x => cs && x.id === cs.id ? { ...x, to: dayBefore } : x).concat([{ id, from, to: "" }]) };
+      guard(async () => { await api.setSeason(cfg); selSeason = null; sznForm = false; toast(id + " sezonu başladı"); }); break; }
     case "more": { const k = b.dataset.k; lim[k] = (lim[k] || PAGE) + 200; applySearch(k, true); break; }
     case "savepos": {
       const pos = (myPosEdit || []).slice();
@@ -1468,6 +1673,7 @@ document.addEventListener("click", e => {
     case "msave": {
       const f = readForm(); if (!f.date){ toast("Tarih seç."); return; }
       if (formFor === "new"){
+        if (activeMatches().length >= 10){ toast("Aynı anda en fazla 10 açık maç olabilir. Önce eski maçları arşivle."); return; }
         const nid = "m" + Date.now().toString(36);
         guard(async () => { await api.createMatch({ id: nid, ...f, open: true, archived: false, teamSeed: "s" + nid, lineup: {}, squad: [], frozen: [], createdAt: Date.now() }); formFor = null; form = {}; selMid = nid; toast(f.label + " açıldı"); });
       } else { const fid = formFor; guard(async () => { await api.updateMatch(fid, f); formFor = null; form = {}; toast("Kaydedildi"); }); }
@@ -1487,8 +1693,8 @@ document.addEventListener("click", e => {
     case "weekend": {
       const act = activeMatches(); if (!act.length) return;
       if (!twoStep("weekend")) return;
-      const items = act.map(mm => ({ id: mm.id, result: results.some(r => r.matchId === mm.id) ? mvpSummary(mm.id) : null }));
-      guard(async () => { await api.archive(items); selMid = null; draft = null; toast("Hafta bitti, maçlar arşivlendi"); }); break;
+      guard(async () => { const items = []; for (const mm of act) items.push({ id: mm.id, result: await ratingSummary(mm.id) });
+        await api.archive(items); selMid = null; draft = null; toast("Hafta bitti, maçlar arşivlendi"); }); break;
     }
     case "csv": {
       const agg = aggregate(), rows = [["Öğrenci no","Ad soyad","Mevki 1","Mevki 2","Mevki 3","Kayıt tarihi","Durum","Maç","Gol","Asist","MVP"]];
@@ -1519,13 +1725,12 @@ document.addEventListener("click", e => {
     case "saveres": {
       const d = draft, motm = ($("#motmSel") && $("#motmSel").value) || d.motm || "";
       const bad = assistProblem(d.rows, d); if (bad){ toast(bad + " takımının asisti golünü geçemez. Düzelt ve tekrar kaydet."); return; }
-      const closed = !voteOpenFor(d.matchId) && isLive(d.matchId);
       const prev = results.find(r => r.matchId === d.matchId);
       guard(async () => {
         const rec = { matchId: d.matchId, label: d.label || "", teamA: d.teamA || "", teamB: d.teamB || "", date: d.date || "", place: d.place || "", motm: d.rows.some(r => r.key === motm && r.played) ? motm : "",
           players: d.rows.map(r => ({ key: r.key, no: r.no || null, name: r.name || "", team: r.team || null, played: !!r.played, goals: r.goals | 0, assists: r.assists | 0 })),
-          mvpTally: prev ? prev.mvpTally : [], mvpWinner: prev ? prev.mvpWinner : "" };
-        if (closed){ const t = tallyLive(d.matchId); rec.mvpTally = t; rec.mvpWinner = winnerOf(t, rec.players) || ""; }
+          mvpTally: prev ? prev.mvpTally : [], mvpWinner: prev ? prev.mvpWinner : "", rt: prev ? prev.rt || {} : {}, rtDone: prev ? !!prev.rtDone : false };
+        rec.pl = [...new Set(rec.players.filter(r => r.played && r.no && NO_RE.test(r.no)).map(r => r.no))];
         await api.saveResult(rec);
         const id2 = d.matchId; draft = null; toast("Sonuç kaydedildi"); location.hash = "mac-" + id2;
       }); break;
@@ -1599,6 +1804,7 @@ window.addEventListener("hashchange", () => { confirmKey = null; rowMenu = null;
           render(); return; }
         if (kind === "admins" && api.watchLocks) setTimeout(() => { if (isAdmin()){ api.watchLocks(); if (api.watchLogs) api.watchLogs(activeMatches().map(m => m.id)); } }, 0);
         if (kind === "logs"){ logs = (data || []).map(e => ({ m: String(e.m), w: String(e.w), k: Number(e.k) || 0, s: String(e.s), a: !!e.a, t: Number(e.t) || 0 })).filter(e => ["in","out","sil"].includes(e.s)); render(); return; }
+        if (kind === "season"){ seasonCfg = cleanSeason(data); render(); return; }
         if (kind === "locks"){ locks = (data || []).map(a => ({ id: String(a.id), w: Number(a.w) || 0, n: a.n | 0, l: !!a.l })); render(); return; }
         if (kind.endsWith(":error")){ loaded.add(kind.split(":")[0]); render(); return; }
         loaded.add(kind);
@@ -1612,7 +1818,7 @@ window.addEventListener("hashchange", () => { confirmKey = null; rowMenu = null;
       });
     }
     fv2 = {};
-    if (!s){ authMode = "login"; subscribed = false; loaded = new Set(); matches = []; signups = []; results = []; players = {}; admins = []; ballots = []; regPos = []; selMid = null; resetShown = null; draft = null; formFor = null; }
+    if (!s){ authMode = "login"; subscribed = false; loaded = new Set(); matches = []; signups = []; results = []; players = {}; admins = []; ballots = []; rated = {}; ratedLoading = {}; selSeason = null; regPos = []; selMid = null; resetShown = null; draft = null; formFor = null; }
     render(true);
   });
 })();
