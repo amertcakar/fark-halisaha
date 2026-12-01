@@ -1788,7 +1788,7 @@ window.addEventListener("hashchange", () => { confirmKey = null; rowMenu = null;
 (async () => {
   // Başka bir sitenin çerçevesi içinde açılmayı engelle (tıklama tuzağı / clickjacking)
   if (CONFIGURED && window.top !== window.self){ document.body.innerHTML = "<p style='padding:24px;font-family:sans-serif'>Bu sayfa güvenlik nedeniyle başka bir sitenin içinde açılamaz.</p>"; return; }
-  if (!CONFIGURED && !DEMO){ $("#root").innerHTML = `<div class="notice"><b>Kurulum tamamlanmadı</b>index.html dosyasının başındaki 4 Firebase değerini doldur (KURULUM.pdf, A6 adımı).</div>`; return; }
+  if (!CONFIGURED && !DEMO){ $("#root").innerHTML = `<div class="notice"><b>Site güncelleniyor</b>Birkaç dakika sonra sayfayı yenileyip tekrar dene.</div>`; return; }
   try { api = DEMO ? demoApi() : await firebaseApi(); }
   catch(e){ $("#root").innerHTML = `<div class="notice"><b>Bağlanılamadı</b>Sayfayı yenile.</div>`; return; }
   let subscribed = false;
